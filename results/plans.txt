@@ -1,0 +1,183 @@
+===== E1 BEFORE =====
+SELECT media_id FROM media_genre WHERE genre_id = 56
+Gather  (cost=1000.00..9341.34 rows=889 width=4) (actual time=0.260..55.951 rows=559.00 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=3792
+  ->  Parallel Seq Scan on media_genre  (cost=0.00..8252.44 rows=370 width=4) (actual time=0.011..8.118 rows=186.33 loops=3)
+        Filter: (genre_id = 56)
+        Rows Removed by Filter: 285282
+        Buffers: shared hit=3792
+Planning Time: 0.073 ms
+Execution Time: 55.978 ms
+
+===== E1 AFTER =====
+SELECT media_id FROM media_genre WHERE genre_id = 56
+Index Only Scan using idx_mg_genre on media_genre  (cost=0.42..31.89 rows=884 width=4) (actual time=0.006..0.029 rows=559.00 loops=1)
+  Index Cond: (genre_id = 56)
+  Heap Fetches: 0
+  Index Searches: 1
+  Buffers: shared hit=5
+Planning Time: 0.032 ms
+Execution Time: 0.046 ms
+
+===== E2 BEFORE =====
+SELECT media_id, start_date FROM tv_detail WHERE status = 'completed' AND start_date BETWEEN '2010-03-01' AND '2010-03-31' ORDER BY start_date
+Gather Merge  (cost=6122.73..6139.38 rows=143 width=8) (actual time=50.015..55.203 rows=210.00 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=3996
+  ->  Sort  (cost=5122.70..5122.85 rows=60 width=8) (actual time=3.584..3.587 rows=70.00 loops=3)
+        Sort Key: start_date
+        Sort Method: quicksort  Memory: 29kB
+        Buffers: shared hit=3996
+        Worker 0:  Sort Method: quicksort  Memory: 25kB
+        Worker 1:  Sort Method: quicksort  Memory: 25kB
+        ->  Parallel Seq Scan on tv_detail  (cost=0.00..5120.93 rows=60 width=8) (actual time=0.009..3.547 rows=70.00 loops=3)
+              Filter: ((start_date >= '2010-03-01'::date) AND (start_date <= '2010-03-31'::date) AND (status = 'completed'::media_status_t))
+              Rows Removed by Filter: 54830
+              Buffers: shared hit=3920
+Planning Time: 0.065 ms
+Execution Time: 55.218 ms
+
+===== E2 AFTER =====
+SELECT media_id, start_date FROM tv_detail WHERE status = 'completed' AND start_date BETWEEN '2010-03-01' AND '2010-03-31' ORDER BY start_date
+Sort  (cost=503.95..504.31 rows=145 width=8) (actual time=0.071..0.075 rows=210.00 loops=1)
+  Sort Key: start_date
+  Sort Method: quicksort  Memory: 29kB
+  Buffers: shared hit=209
+  ->  Bitmap Heap Scan on tv_detail  (cost=6.14..498.74 rows=145 width=8) (actual time=0.018..0.060 rows=210.00 loops=1)
+        Recheck Cond: ((status = 'completed'::media_status_t) AND (start_date >= '2010-03-01'::date) AND (start_date <= '2010-03-31'::date))
+        Heap Blocks: exact=207
+        Buffers: shared hit=209
+        ->  Bitmap Index Scan on idx_tv_status_start  (cost=0.00..6.11 rows=145 width=0) (actual time=0.007..0.007 rows=210.00 loops=1)
+              Index Cond: ((status = 'completed'::media_status_t) AND (start_date >= '2010-03-01'::date) AND (start_date <= '2010-03-31'::date))
+              Index Searches: 1
+              Buffers: shared hit=2
+Planning Time: 0.040 ms
+Execution Time: 0.084 ms
+
+===== E3 BEFORE =====
+SELECT media_id FROM tv_detail WHERE extra @> '{"origin_country": ["KR"]}'
+Seq Scan on tv_detail  (cost=0.00..5978.74 rows=5999 width=4) (actual time=0.009..21.987 rows=6033.00 loops=1)
+  Filter: (extra @> '{"origin_country": ["KR"]}'::jsonb)
+  Rows Removed by Filter: 158666
+  Buffers: shared hit=3920
+Planning Time: 0.066 ms
+Execution Time: 22.102 ms
+
+===== E3 AFTER =====
+SELECT media_id FROM tv_detail WHERE extra @> '{"origin_country": ["KR"]}'
+Bitmap Heap Scan on tv_detail  (cost=59.78..4247.81 rows=4877 width=4) (actual time=0.917..2.437 rows=6033.00 loops=1)
+  Recheck Cond: (extra @> '{"origin_country": ["KR"]}'::jsonb)
+  Heap Blocks: exact=2950
+  Buffers: shared hit=2996
+  ->  Bitmap Index Scan on idx_tv_extra_gin  (cost=0.00..58.56 rows=4877 width=0) (actual time=0.757..0.757 rows=6033.00 loops=1)
+        Index Cond: (extra @> '{"origin_country": ["KR"]}'::jsonb)
+        Index Searches: 1
+        Buffers: shared hit=46
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.058 ms
+Execution Time: 2.558 ms
+
+===== SCAL 100000 no index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Seq Scan on scal_t  (cost=0.00..1698.00 rows=203 width=6) (actual time=0.023..2.797 rows=212.00 loops=1)
+  Filter: (genre_id = 56)
+  Rows Removed by Filter: 99788
+  Buffers: shared hit=448
+Planning Time: 0.021 ms
+Execution Time: 2.804 ms
+
+===== SCAL 100000 index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Bitmap Heap Scan on scal_t  (cost=5.74..354.57 rows=187 width=6) (actual time=0.015..0.048 rows=212.00 loops=1)
+  Recheck Cond: (genre_id = 56)
+  Heap Blocks: exact=168
+  Buffers: shared hit=170
+  ->  Bitmap Index Scan on idx_scal  (cost=0.00..5.70 rows=187 width=0) (actual time=0.005..0.005 rows=212.00 loops=1)
+        Index Cond: (genre_id = 56)
+        Index Searches: 1
+        Buffers: shared hit=2
+Planning Time: 0.026 ms
+Execution Time: 0.056 ms
+
+===== SCAL 250000 no index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Gather  (cost=1000.00..4051.94 rows=617 width=6) (actual time=0.162..50.881 rows=559.00 loops=1)
+  Workers Planned: 1
+  Workers Launched: 1
+  Buffers: shared hit=1152
+  ->  Parallel Seq Scan on scal_t  (cost=0.00..2990.24 rows=363 width=6) (actual time=0.010..3.671 rows=279.50 loops=2)
+        Filter: (genre_id = 56)
+        Rows Removed by Filter: 124720
+        Buffers: shared hit=1152
+Planning Time: 0.042 ms
+Execution Time: 50.899 ms
+
+===== SCAL 250000 index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Bitmap Heap Scan on scal_t  (cost=8.88..985.19 rows=575 width=6) (actual time=0.029..0.113 rows=559.00 loops=1)
+  Recheck Cond: (genre_id = 56)
+  Heap Blocks: exact=417
+  Buffers: shared hit=420
+  ->  Bitmap Index Scan on idx_scal  (cost=0.00..8.73 rows=575 width=0) (actual time=0.013..0.013 rows=559.00 loops=1)
+        Index Cond: (genre_id = 56)
+        Index Searches: 1
+        Buffers: shared hit=3
+Planning Time: 0.028 ms
+Execution Time: 0.127 ms
+
+===== SCAL 500000 no index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Gather  (cost=1000.00..6950.57 rows=341 width=6) (actual time=0.172..50.472 rows=559.00 loops=1)
+  Workers Planned: 1
+  Workers Launched: 1
+  Buffers: shared hit=2240
+  ->  Parallel Seq Scan on scal_t  (cost=0.00..5916.47 rows=201 width=6) (actual time=0.011..7.365 rows=279.50 loops=2)
+        Filter: (genre_id = 56)
+        Rows Removed by Filter: 249720
+        Buffers: shared hit=2240
+Planning Time: 0.046 ms
+Execution Time: 50.493 ms
+
+===== SCAL 500000 index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Bitmap Heap Scan on scal_t  (cost=9.98..1518.75 rows=717 width=6) (actual time=0.032..0.128 rows=559.00 loops=1)
+  Recheck Cond: (genre_id = 56)
+  Heap Blocks: exact=417
+  Buffers: shared hit=421
+  ->  Bitmap Index Scan on idx_scal  (cost=0.00..9.80 rows=717 width=0) (actual time=0.014..0.014 rows=559.00 loops=1)
+        Index Cond: (genre_id = 56)
+        Index Searches: 1
+        Buffers: shared hit=4
+Planning Time: 0.029 ms
+Execution Time: 0.144 ms
+
+===== SCAL 850000 no index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Gather  (cost=1000.00..9290.38 rows=873 width=6) (actual time=0.226..65.471 rows=559.00 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=3776
+  ->  Parallel Seq Scan on scal_t  (cost=0.00..8203.08 rows=364 width=6) (actual time=0.009..8.885 rows=186.33 loops=3)
+        Filter: (genre_id = 56)
+        Rows Removed by Filter: 283147
+        Buffers: shared hit=3776
+Planning Time: 0.043 ms
+Execution Time: 65.495 ms
+
+===== SCAL 850000 index =====
+SELECT * FROM scal_t WHERE genre_id = 56
+Bitmap Heap Scan on scal_t  (cost=11.04..2052.65 rows=853 width=6) (actual time=0.036..0.119 rows=559.00 loops=1)
+  Recheck Cond: (genre_id = 56)
+  Heap Blocks: exact=417
+  Buffers: shared hit=420
+  ->  Bitmap Index Scan on idx_scal  (cost=0.00..10.82 rows=853 width=0) (actual time=0.013..0.014 rows=559.00 loops=1)
+        Index Cond: (genre_id = 56)
+        Index Searches: 1
+        Buffers: shared hit=3
+Planning Time: 0.026 ms
+Execution Time: 0.134 ms
+

@@ -1,0 +1,67 @@
+{
+  "experiments": [
+    {
+      "key": "E1",
+      "name": "B+-tree on media_genre(genre_id, media_id)",
+      "query": "SELECT media_id FROM media_genre WHERE genre_id = 56",
+      "before_ms": 58.818,
+      "after_ms": 0.048,
+      "speedup": 1238.3,
+      "index_bytes": 19259392,
+      "before_plan": "Parallel Seq Scan",
+      "after_plan": "Index Only Scan"
+    },
+    {
+      "key": "E2",
+      "name": "Composite B+-tree tv_detail(status, start_date)",
+      "query": "SELECT media_id, start_date FROM tv_detail WHERE status = 'completed' AND start_date BETWEEN '2010-03-01' AND '2010-03-31' ORDER BY start_date",
+      "before_ms": 54.213,
+      "after_ms": 0.085,
+      "speedup": 637.8,
+      "index_bytes": 1818624,
+      "before_plan": "Parallel Seq Scan",
+      "after_plan": "Bitmap Heap Scan, Bitmap Index Scan"
+    },
+    {
+      "key": "E3",
+      "name": "GIN on tv_detail.extra (JSONB, semi-structured topic)",
+      "query": "SELECT media_id FROM tv_detail WHERE extra @> '{\"origin_country\": [\"KR\"]}'",
+      "before_ms": 22.518,
+      "after_ms": 2.546,
+      "speedup": 8.8,
+      "index_bytes": 10166272,
+      "before_plan": "Seq Scan",
+      "after_plan": "Bitmap Heap Scan, Bitmap Index Scan"
+    }
+  ],
+  "sizes": {
+    "media_genre(genre_id, media_id)": 19259392,
+    "tv_detail(status, start_date)": 1818624
+  },
+  "table_bytes": {
+    "media_genre": 31064064,
+    "media_item": 32112640
+  },
+  "scalability": [
+    {
+      "rows": 100000,
+      "no_index_ms": 2.856,
+      "index_ms": 0.057
+    },
+    {
+      "rows": 250000,
+      "no_index_ms": 50.93,
+      "index_ms": 0.13
+    },
+    {
+      "rows": 500000,
+      "no_index_ms": 51.492,
+      "index_ms": 0.142
+    },
+    {
+      "rows": 850000,
+      "no_index_ms": 54.191,
+      "index_ms": 0.134
+    }
+  ]
+}

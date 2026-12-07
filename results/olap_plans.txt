@@ -1,0 +1,189 @@
+===== rollup_genre =====
+SELECT m.media_type, g.kind, g.name, count(DISTINCT m.media_id) AS works
+FROM media_item m JOIN media_genre mg USING (media_id) JOIN genre g USING (genre_id)
+GROUP BY ROLLUP (m.media_type, g.kind, g.name)
+GroupAggregate  (cost=142057.62..152769.64 rows=697 width=28) (actual time=829.951..1342.968 rows=290.00 loops=1)
+  Group Key: m.media_type, g.kind, g.name
+  Group Key: m.media_type, g.kind
+  Group Key: m.media_type
+  Group Key: ()
+  Buffers: shared hit=4766, temp read=9516 written=9539
+  ->  Sort  (cost=142057.62..144198.63 rows=856404 width=24) (actual time=828.275..932.514 rows=856404.00 loops=1)
+        Sort Key: m.media_type, g.kind, g.name
+        Sort Method: external merge  Disk: 29752kB
+        Buffers: shared hit=4766, temp read=6672 written=6686
+        ->  Hash Join  (cost=15121.54..40104.86 rows=856404 width=24) (actual time=44.074..320.767 rows=856404.00 loops=1)
+              Hash Cond: (mg.genre_id = g.genre_id)
+              Buffers: shared hit=4766, temp read=2953 written=2953
+              ->  Hash Join  (cost=15115.58..37796.70 rows=856404 width=10) (actual time=44.035..243.478 rows=856404.00 loops=1)
+                    Hash Cond: (mg.media_id = m.media_id)
+                    Buffers: shared hit=4764, temp read=2953 written=2953
+                    ->  Seq Scan on media_genre mg  (cost=0.00..12356.04 rows=856404 width=6) (actual time=0.007..21.301 rows=856404.00 loops=1)
+                          Buffers: shared hit=3792
+                    ->  Hash  (cost=9299.13..9299.13 rows=354516 width=8) (actual time=43.805..43.805 rows=354516.00 loops=1)
+                          Buckets: 262144  Batches: 4  Memory Usage: 5511kB
+                          Buffers: shared hit=972, temp written=907
+                          ->  Index Only Scan using uq_media_type on media_item m  (cost=0.42..9299.13 rows=354516 width=8) (actual time=0.011..17.776 rows=354516.00 loops=1)
+                                Heap Fetches: 0
+                                Index Searches: 1
+                                Buffers: shared hit=972
+              ->  Hash  (cost=3.76..3.76 rows=176 width=18) (actual time=0.037..0.037 rows=176.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 17kB
+                    Buffers: shared hit=2
+                    ->  Seq Scan on genre g  (cost=0.00..3.76 rows=176 width=18) (actual time=0.012..0.023 rows=176.00 loops=1)
+                          Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.240 ms
+Execution Time: 1345.047 ms
+
+===== cube =====
+SELECT media_type, episode_bucket, status, count(*) AS works, round(avg(avg_rating), 2) AS avg_rating, sum(rating_count) AS votes
+FROM v_work_facts WHERE media_type IN ('anime', 'tv') AND episode_bucket IS NOT NULL AND rating_count >= 100
+GROUP BY CUBE (media_type, episode_bucket, status)
+MixedAggregate  (cost=40734.84..62092.87 rows=251213 width=88) (actual time=90.456..102.991 rows=63.00 loops=1)
+  Hash Key: (COALESCE(a.status, mg.status, t.status))
+  Hash Key: (COALESCE(a.status, mg.status, t.status)), m.media_type
+  Group Key: m.media_type, (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END), (COALESCE(a.status, mg.status, t.status))
+  Group Key: m.media_type, (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END)
+  Group Key: m.media_type
+  Group Key: ()
+  Sort Key: (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END), (COALESCE(a.status, mg.status, t.status))
+    Group Key: (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END), (COALESCE(a.status, mg.status, t.status))
+    Group Key: (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END)
+  Batches: 1  Memory Usage: 48kB
+  Buffers: shared hit=7660 read=24340
+  ->  Gather Merge  (cost=40734.84..47885.58 rows=62742 width=56) (actual time=86.712..91.877 rows=19358.00 loops=1)
+        Workers Planned: 1
+        Workers Launched: 1
+        Buffers: shared hit=7660 read=24340
+        ->  Sort  (cost=39734.83..39827.09 rows=36907 width=56) (actual time=54.055..54.297 rows=9679.00 loops=2)
+              Sort Key: m.media_type, (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END), (COALESCE(a.status, mg.status, t.status))
+              Sort Method: quicksort  Memory: 25kB
+              Buffers: shared hit=7660 read=24340
+              Worker 0:  Sort Method: quicksort  Memory: 1673kB
+              ->  Hash Left Join  (cost=34805.12..36935.13 rows=36907 width=56) (actual time=49.688..52.565 rows=9679.00 loops=2)
+                    Hash Cond: (m.media_id = a.media_id)
+                    Filter: (CASE WHEN (COALESCE(a.episode_count, t.episode_count) IS NULL) THEN NULL::text WHEN (COALESCE(a.episode_count, t.episode_count) = 1) THEN '1 ep'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 13) THEN '2-13'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 26) THEN '14-26'::text WHEN (COALESCE(a.episode_count, t.episode_count) <= 100) THEN '27-100'::text ELSE '100+'::text END IS NOT NULL)
+                    Rows Removed by Filter: 48
+                    Buffers: shared hit=7644 read=24340
+                    ->  Parallel Hash Right Join  (cost=33530.96..35563.61 rows=37092 width=36) (actual time=46.931..47.755 rows=9727.00 loops=2)
+                          Hash Cond: (mg.media_id = m.media_id)
+                          Buffers: shared hit=6932 read=24340
+                          ->  Parallel Seq Scan on manga_detail mg  (cost=0.00..1861.37 rows=38137 width=8) (actual time=0.004..1.266 rows=32416.50 loops=2)
+                                Buffers: shared hit=1480
+                          ->  Parallel Hash  (cost=33202.54..33202.54 rows=26274 width=32) (actual time=42.661..42.662 rows=9727.00 loops=2)
+                                Buckets: 65536  Batches: 1  Memory Usage: 1632kB
+                                Buffers: shared hit=5452 read=24340
+                                ->  Parallel Hash Right Join  (cost=28416.15..33202.54 rows=26274 width=32) (actual time=28.015..40.102 rows=9727.00 loops=2)
+                                      Hash Cond: (t.media_id = m.media_id)
+                                      Buffers: shared hit=5452 read=24340
+                                      ->  Parallel Seq Scan on tv_detail t  (cost=0.00..4606.25 rows=68625 width=12) (actual time=0.004..3.723 rows=82349.50 loops=2)
+                                            Buffers: shared hit=3920
+                                      ->  Parallel Hash  (cost=28087.72..28087.72 rows=26274 width=26) (actual time=27.915..27.915 rows=9727.00 loops=2)
+                                            Buckets: 65536  Batches: 1  Memory Usage: 1600kB
+                                            Buffers: shared hit=1532 read=24340
+                                            ->  Parallel Seq Scan on media_item m  (cost=0.00..28087.72 rows=26274 width=26) (actual time=1.485..26.784 rows=9727.00 loops=2)
+                                                  Filter: ((media_type = ANY ('{anime,tv}'::media_type_t[])) AND (rating_count >= 100))
+                                                  Rows Removed by Filter: 167531
+                                                  Buffers: shared hit=1532 read=24340
+                    ->  Hash  (cost=961.85..961.85 rows=24985 width=12) (actual time=5.453..5.453 rows=24985.00 loops=1)
+                          Buckets: 32768  Batches: 1  Memory Usage: 1328kB
+                          Buffers: shared hit=712
+                          ->  Seq Scan on anime_detail a  (cost=0.00..961.85 rows=24985 width=12) (actual time=0.132..3.745 rows=24985.00 loops=1)
+                                Buffers: shared hit=712
+Planning:
+  Buffers: shared hit=25
+Planning Time: 0.524 ms
+Execution Time: 103.259 ms
+
+===== top10 =====
+SELECT * FROM (SELECT media_type, title, avg_rating, rating_count,
+ RANK() OVER (PARTITION BY media_type ORDER BY avg_rating DESC, rating_count DESC) AS rk
+ FROM media_item WHERE rating_count >= 1000) t WHERE rk <= 10
+WindowAgg  (cost=33184.92..34037.42 rows=37890 width=48) (actual time=70.385..72.925 rows=40.00 loops=1)
+  Window: w1 AS (PARTITION BY media_item.media_type ORDER BY media_item.avg_rating, media_item.rating_count ROWS UNBOUNDED PRECEDING)
+  Run Condition: (rank() OVER w1 <= 10)
+  Storage: Memory  Maximum Storage: 17kB
+  Buffers: shared hit=2472 read=23400
+  ->  Sort  (cost=33184.90..33279.62 rows=37890 width=40) (actual time=70.377..71.702 rows=37565.00 loops=1)
+        Sort Key: media_item.media_type, media_item.avg_rating DESC, media_item.rating_count DESC
+        Sort Method: quicksort  Memory: 3429kB
+        Buffers: shared hit=2472 read=23400
+        ->  Seq Scan on media_item  (cost=0.00..30303.45 rows=37890 width=40) (actual time=0.076..46.576 rows=37565.00 loops=1)
+              Filter: (rating_count >= 1000)
+              Rows Removed by Filter: 316951
+              Buffers: shared hit=2472 read=23400
+Planning Time: 0.100 ms
+Execution Time: 73.022 ms
+
+===== over_time =====
+WITH y AS (SELECT media_type, start_year, count(*) AS works FROM v_work_facts
+ WHERE start_year BETWEEN 1980 AND 2023 GROUP BY media_type, start_year)
+SELECT media_type, start_year, works, SUM(works) OVER (PARTITION BY media_type ORDER BY start_year) AS cumulative_works FROM y
+WindowAgg  (cost=40207.84..46371.05 rows=39391 width=48) (actual time=140.445..174.447 rows=132.00 loops=1)
+  Window: w1 AS (PARTITION BY m.media_type ORDER BY ((EXTRACT(year FROM COALESCE(a.start_date, mg.start_date, t.start_date, mv.release_date)))::integer))
+  Storage: Memory  Maximum Storage: 17kB
+  Buffers: shared hit=12200 read=21238
+  ->  GroupAggregate  (cost=40207.68..45681.71 rows=39391 width=16) (actual time=140.420..174.364 rows=132.00 loops=1)
+        Group Key: m.media_type, ((EXTRACT(year FROM COALESCE(a.start_date, mg.start_date, t.start_date, mv.release_date)))::integer)
+        Buffers: shared hit=12200 read=21238
+        ->  Gather Merge  (cost=40207.68..44795.41 rows=39391 width=8) (actual time=140.403..165.210 rows=211069.00 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=12200 read=21238
+              ->  Sort  (cost=39207.66..39248.69 rows=16413 width=8) (actual time=105.361..107.195 rows=70356.33 loops=3)
+                    Sort Key: m.media_type, ((EXTRACT(year FROM COALESCE(a.start_date, mg.start_date, t.start_date, mv.release_date)))::integer)
+                    Sort Method: quicksort  Memory: 4005kB
+                    Buffers: shared hit=12200 read=21238
+                    Worker 0:  Sort Method: quicksort  Memory: 3590kB
+                    Worker 1:  Sort Method: quicksort  Memory: 2986kB
+                    ->  Hash Left Join  (cost=9076.32..38058.54 rows=16413 width=8) (actual time=16.892..96.739 rows=70356.33 loops=3)
+                          Hash Cond: (m.media_id = mv.media_id)
+                          Filter: (((EXTRACT(year FROM COALESCE(a.start_date, mg.start_date, t.start_date, mv.release_date)))::integer >= 1980) AND ((EXTRACT(year FROM COALESCE(a.start_date, mg.start_date, t.start_date, mv.release_date)))::integer <= 2023))
+                          Rows Removed by Filter: 47816
+                          Buffers: shared hit=12170 read=21238
+                          ->  Parallel Hash Left Join  (cost=9076.30..37588.71 rows=147715 width=20) (actual time=16.822..76.289 rows=118172.00 loops=3)
+                                Hash Cond: (m.media_id = t.media_id)
+                                Buffers: shared hit=12170 read=21238
+                                ->  Parallel Hash Left Join  (cost=3612.25..31736.90 rows=147715 width=16) (actual time=7.858..47.391 rows=118172.00 loops=3)
+                                      Hash Cond: (m.media_id = mg.media_id)
+                                      Buffers: shared hit=8250 read=21238
+                                      ->  Hash Left Join  (cost=1274.16..29011.06 rows=147715 width=12) (actual time=4.643..29.261 rows=118172.00 loops=3)
+                                            Hash Cond: (m.media_id = a.media_id)
+                                            Buffers: shared hit=6770 read=21238
+                                            ->  Parallel Seq Scan on media_item m  (cost=0.00..27349.15 rows=147715 width=10) (actual time=0.124..8.643 rows=118172.00 loops=3)
+                                                  Buffers: shared hit=4634 read=21238
+                                            ->  Hash  (cost=961.85..961.85 rows=24985 width=8) (actual time=4.462..4.463 rows=24985.00 loops=3)
+                                                  Buckets: 32768  Batches: 1  Memory Usage: 1229kB
+                                                  Buffers: shared hit=2136
+                                                  ->  Seq Scan on anime_detail a  (cost=0.00..961.85 rows=24985 width=8) (actual time=0.064..2.885 rows=24985.00 loops=3)
+                                                        Buffers: shared hit=2136
+                                      ->  Parallel Hash  (cost=1861.37..1861.37 rows=38137 width=8) (actual time=3.162..3.163 rows=21611.00 loops=3)
+                                            Buckets: 65536  Batches: 1  Memory Usage: 3072kB
+                                            Buffers: shared hit=1480
+                                            ->  Parallel Seq Scan on manga_detail mg  (cost=0.00..1861.37 rows=38137 width=8) (actual time=0.003..4.684 rows=64833.00 loops=1)
+                                                  Buffers: shared hit=1480
+                                ->  Parallel Hash  (cost=4606.25..4606.25 rows=68625 width=8) (actual time=8.743..8.744 rows=54899.67 loops=3)
+                                      Buckets: 262144  Batches: 1  Memory Usage: 8512kB
+                                      Buffers: shared hit=3920
+                                      ->  Parallel Seq Scan on tv_detail t  (cost=0.00..4606.25 rows=68625 width=8) (actual time=0.005..12.083 rows=164699.00 loops=1)
+                                            Buffers: shared hit=3920
+                          ->  Hash  (cost=0.00..0.00 rows=1 width=8) (actual time=0.062..0.063 rows=0.00 loops=3)
+                                Buckets: 1024  Batches: 1  Memory Usage: 8kB
+                                ->  Seq Scan on movie_detail mv  (cost=0.00..0.00 rows=1 width=8) (actual time=0.062..0.062 rows=0.00 loops=3)
+Planning:
+  Buffers: shared hit=25
+Planning Time: 0.705 ms
+Execution Time: 174.811 ms
+
+===== mv_lookup =====
+SELECT episode_bucket, works, avg_rating FROM mv_length_cube
+WHERE media_type = 'anime' AND status IS NULL AND episode_bucket IS NOT NULL AND grouping_id = 1
+Seq Scan on mv_length_cube  (cost=0.00..1.94 rows=1 width=19) (actual time=0.009..0.012 rows=5.00 loops=1)
+  Filter: ((status IS NULL) AND (episode_bucket IS NOT NULL) AND (media_type = 'anime'::media_type_t) AND (grouping_id = 1))
+  Rows Removed by Filter: 58
+  Buffers: shared hit=1
+Planning Time: 0.024 ms
+Execution Time: 0.016 ms
+
